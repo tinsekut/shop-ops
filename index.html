@@ -235,6 +235,11 @@ a.btn.ghost{background:var(--card);color:var(--ink);border:1px solid var(--line)
 .donehead b{font-family:var(--hd);font-size:26px;display:block;color:var(--ink)}
 textarea{font:inherit;font-size:16px;padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);width:100%;resize:vertical}
 [hidden]{display:none!important}
+.code{font:12px/1.45 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;background:var(--soft);border:1px solid var(--line);border-radius:12px;padding:12px;max-height:240px;overflow:auto;white-space:pre;margin:8px 0}
+ol.steps{margin:8px 0;padding-left:1.3em}ol.steps li{margin:6px 0}
+.systat{display:flex;align-items:center;gap:8px;font-weight:700;margin:0 0 12px}.systat .dot{flex:none}
+.syform{display:grid;grid-template-columns:2fr 1fr auto;gap:10px;align-items:end}.syform input{width:100%}@media(max-width:700px){.syform{grid-template-columns:1fr}.syform button{min-height:50px}}
+details.sy summary{cursor:pointer;font-weight:700;margin:14px 0 4px}
 @media(max-width:1100px){.g2{grid-template-columns:1fr}.hero{grid-template-columns:minmax(0,1fr) auto}.hstats{grid-column:1/-1;grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:900px){
  .app{grid-template-columns:1fr}
@@ -296,7 +301,10 @@ const ready=(async()=>{
  try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch{}
  return{doc,collection:col};
 })();
-window.__localStore={replace:async obj=>{const ents=Object.entries(obj);await tx(os=>{os.clear();ents.forEach(([k,v])=>os.put(clone(v),k))});store.clear();ents.forEach(([k,v])=>store.set(k,clone(v)));fire()}};
+window.__localStore={replace:async obj=>{const keep=/^(sync|outbox|tomb)\//,ents=Object.entries(obj).filter(([k])=>!keep.test(k));
+ const st=store.get('sync/state');if(st)ents.push(['sync/state',{...st,row:2,seeded:false}]);
+ const stay=[...store.entries()].filter(([k])=>keep.test(k)&&k!=='sync/state');
+ await tx(os=>{os.clear();[...ents,...stay].forEach(([k,v])=>os.put(clone(v),k))});store.clear();[...ents,...stay].forEach(([k,v])=>store.set(k,clone(v)));fire()}};
 const downloads={save:async({filename,data})=>{const blob=data instanceof Blob?data:new Blob([data],{type:/\.pdf$/i.test(filename)?'application/pdf':/\.json$/i.test(filename)?'application/json':'text/html'});
  const iOS=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
  if(iOS&&navigator.canShare){const f=new File([blob],filename,{type:blob.type});if(navigator.canShare({files:[f]})){try{await navigator.share({files:[f]});return{status:'saved'}}catch(e){if(e&&e.name==='AbortError')throw{code:'declined'};}}}
@@ -465,6 +473,10 @@ window.claude={use:async n=>n==='db'?ready:n==='downloads'?downloads:null};
   <h3>Daily close<span class="sub"><button id="dCopy" class="ghost sm"><span data-i="copy"></span>Copy rows</button></span></h3>
   <div class="scroll"><table class="stack" id="dT"><thead><tr><th>Date</th><th class="n">Sales</th><th class="n">Customers</th><th class="n">Cash</th><th class="n">QR</th><th class="n">Card</th><th class="n">Gross profit</th><th class="n">Expenses</th><th class="n">Drawer</th></tr></thead><tbody></tbody></table></div>
  </div>
+ <div class="card" style="margin-top:16px" id="syCard">
+  <h3><span data-i="sync"></span>Sync</h3>
+  <div id="syBody"></div>
+ </div>
  <div class="card" style="margin-top:16px">
   <h3><span data-i="copy"></span>Backup and offline use</h3>
   <p class="legend" id="bkNote" style="margin:0 0 12px;max-width:80ch"></p>
@@ -544,6 +556,7 @@ money:'<rect x="2" y="6" width="20" height="14" rx="2.5"/><path d="M2 10h20M16 1
 tasks:'<rect x="3" y="3" width="18" height="18" rx="3"/><path d="m8 12 3 3 5-6"/>',
 search:'<circle cx="11" cy="11" r="7"/><path d="m20 20-3.8-3.8"/>',plus:'<path d="M12 5v14M5 12h14"/>',minus:'<path d="M5 12h14"/>',x:'<path d="M18 6 6 18M6 6l12 12"/>',
 alert:'<path d="M10.3 3.9 2.4 18a2 2 0 0 0 1.7 3h15.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/>',
+sync:'<path d="M21 12a9 9 0 0 1-15.4 6.4L3 16"/><path d="M3 12a9 9 0 0 1 15.4-6.4L21 8"/><path d="M21 3v5h-5"/><path d="M3 21v-5h5"/>',
 up:'<path d="m3 17 6-6 4 4 8-8"/><path d="M15 7h6v6"/>',down:'<path d="m3 7 6 6 4-4 8 8"/><path d="M15 17h6v-6"/>',
 clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',copy:'<rect x="8" y="8" width="13" height="13" rx="2"/><path d="M4 16V5a1 1 0 0 1 1-1h11"/>',
 gear:'<path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/>',
@@ -578,7 +591,7 @@ const ci=(c,cls='ci')=>{const[col,ic]=cat(c);return`<span class="${cls}" style="
 const ECATS=['Rent','Utilities','Stock & freight','Wages','Marketing','Fixtures','Fees & licences','Other'];
 const PHASE={'Prepare':'#2563eb','Set up':'#d97706','Open':'#16a34a','Grow':'#7c3aed'};
 
-const S={items:{},days:{},exp:{},tasks:{},cfg:{name:'My shop',capital:20000,rent:1000,util:500,target:365,float:100,open:'2026-12-15',margin:69,rhead:'',rfoot:'Thank you. Please come again.',rw:58,rshow:'ask'},
+const S={items:{},days:{},exp:{},tasks:{},sync:{},outbox:{},tomb:{},cfgHas:false,cfg:{name:'My shop',capital:20000,rent:1000,util:500,target:365,float:100,open:'2026-12-15',margin:69,rhead:'',rfoot:'Thank you. Please come again.',rw:58,rshow:'ask'},
  cart:[],disc:{k:'0'},pay:'Cash',cat:'Top',q:'',kf:'all',kq:'',ks:['n',1],period:'month',etype:'Rent',edit:null};
 let db=null,D={sales:[],items:[],byId:{}},undoFn=null,raf=0,live=false;
 
@@ -726,7 +739,7 @@ function rR2(){
 
 /* ---------- money ---------- */
 function periodRange(){const t=today(),c=S.cfg;return{today:[t,t],week:[addD(t,-6),t],month:[t.slice(0,8)+'01',t],all:[c.open,t]}[S.period]}
-function rMoney(){
+function rMoney(){rSync();
  const[f,to]=periodRange(),a=agg(f,to);
  $('#mRange').textContent=f===to?fmtD(f,{weekday:'long',day:'numeric',month:'long'}):`${fmtD(f,{day:'numeric',month:'short',year:'numeric'})} to ${fmtD(to,{day:'numeric',month:'short',year:'numeric'})}`;
  $('#mK').innerHTML=kpis([['Sales',RM0(a.s),'','receipt'],['Customers',a.n,'','sell'],['Average spend',RM0(a.n?a.s/a.n:0),'','tag'],['Gross profit',RM0(a.gp)+(a.s?` <small>${Math.round(a.gp/a.s*100)}%</small>`:''),'','up'],['Expenses',RM0(a.e),'','money'],['Net',RM0(a.net),a.net<0?'bad':'good','cash']]);
@@ -952,6 +965,147 @@ $('#bkFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!
   closeDr();toast(n===ents.length?'Backup restored.':`Restored ${n} of ${ents.length} records.`,n!==ents.length)};
 };
 
+/* ---------- sync (Google Sheet change log) ---------- */
+let rawDb=null,syncing=false,syncTimer=0,syncErr='',syncMsg='';
+const SYNCP=/^(items|days|expenses|tasks)\/[A-Za-z0-9_\-.~:@+]{1,200}$|^config\/main$/;
+const encP=p=>p.replace(/\//g,'~');
+const rid=n=>{const a=new Uint8Array(n);crypto.getRandomValues(a);return[...a].map(b=>'abcdefghijkmnpqrstuvwxyz23456789'[b%32]).join('')};
+function stampDb(raw){
+ const log=(path,op,data,t)=>{if(S.sync?.on&&SYNCP.test(path))raw.doc('outbox/'+t.toString(36)+rid(5)).set({t,path,op,data:data??null}).catch(()=>{})};
+ const wrap=(ref,path)=>({id:ref.id,path,get:()=>ref.get(),onSnapshot:(...a)=>ref.onSnapshot(...a),
+  set:async d=>{const t=Date.now(),v=SYNCP.test(path)?{...d,_u:t}:d;await ref.set(v);log(path,'set',v,t)},
+  update:async d=>{const t=Date.now(),v=SYNCP.test(path)?{...d,_u:t}:d;await ref.update(v);log(path,'update',v,t)},
+  delete:async()=>{const t=Date.now();await ref.delete();log(path,'delete',null,t);if(S.sync?.on&&SYNCP.test(path))raw.doc('tomb/'+encP(path)).set({t}).catch(()=>{})}});
+ return{doc:p=>wrap(raw.doc(p),p),collection:c=>{const col=raw.collection(c);return{path:c,onSnapshot:(...a)=>col.onSnapshot(...a),
+  add:async d=>{const t=Date.now(),v={...d,_u:t};const r=await col.add(v);const id=r?.id||String(r?.path||'').split('/').pop();if(id)log(c+'/'+id,'set',v,t);return r}}}};
+}
+const isO=v=>v&&typeof v==='object'&&!Array.isArray(v);
+const dmerge=(a,b)=>{for(const k in b){if(isO(b[k])&&isO(a[k]))dmerge(a[k],b[k]);else a[k]=JSON.parse(JSON.stringify(b[k]))}return a};
+function localDoc(path){const[c,id]=path.split('/');const m={items:S.items,days:S.days,expenses:S.exp,tasks:S.tasks}[c];if(m)return m[id]||null;return S.cfgHas?S.cfg:null}
+function dayPatch(cur,inc){const p={s:{}};let n=0;for(const[id,x]of Object.entries(inc.s||{})){const c=cur.s?.[id];if(!c){p.s[id]=x;n++}else if(x?.v&&!c.v){p.s[id]={v:1};n++}}
+ if(inc.close&&(!cur.close||(inc.close.t||0)>(cur.close.t||0))){p.close=inc.close;n++}return n?p:null}
+async function applyRows(rows,pend){let n=0;
+ for(const r of rows){if(!Array.isArray(r)||r.length<5)continue;const[t36,dev,path,op,js]=r;if(dev===S.sync.dev||!SYNCP.test(path))continue;
+  const t=parseInt(t36,36);if(!(t>0))continue;let data=null;try{data=JSON.parse(js)}catch{continue}
+  const tomb=S.tomb[encP(path)]?.t||0,cur=path in pend?pend[path]:localDoc(path),curU=cur?._u||0,day=path.startsWith('days/'),ref=rawDb.doc(path);
+  if(op==='delete'){if(cur&&t>=curU){await ref.delete();pend[path]=null;n++}if(t>tomb){await rawDb.doc('tomb/'+encP(path)).set({t});S.tomb[encP(path)]={t}}continue}
+  if(!isO(data)||t<tomb)continue;
+  if(day){const base=cur||null;if(!base){const v={d:path.slice(5),s:{},...data};await ref.set(v);pend[path]=v;n++;continue}
+   const pt=op==='update'?data:dayPatch(base,data);if(!pt)continue;if(op==='update'&&!pt.s&&!pt.close&&!pt.v)continue;await ref.update(pt);pend[path]=dmerge(JSON.parse(JSON.stringify(base)),pt);n++;continue}
+  if(op==='update'){if(!cur||t<curU)continue;const v={...data,_u:t};await ref.update(v);pend[path]=dmerge(JSON.parse(JSON.stringify(cur)),v);n++;continue}
+  if(op==='set'||op==='seed'){if(cur&&(op==='seed'?t<=curU:t<curU))continue;const v={...data,_u:t};await ref.set(v);pend[path]=v;n++}}
+ return n}
+function seedRows(){const out=[],R=(t,path,data)=>out.push([Math.max(1,t||1).toString(36),S.sync.dev,path,'seed',JSON.stringify(data)]);
+ for(const[c,m]of[['items',S.items],['expenses',S.exp],['tasks',S.tasks]])for(const[id,v]of Object.entries(m))R(v._u,c+'/'+id,v);
+ if(S.cfgHas)R(S.cfg._u,'config/main',S.cfg);
+ for(const[id,d]of Object.entries(S.days)){const ids=Object.keys(d.s||{});for(let i=0;i<Math.max(1,ids.length);i+=80){const sl={};ids.slice(i,i+80).forEach(x=>sl[x]=d.s[x]);const v={d:d.d||id,s:sl};if(!i&&d.close)v.close=d.close;R(d._u,'days/'+id,v)}}
+ return out}
+async function transport(){
+ if(LOCAL){const u=S.sync.url,k=S.sync.key;
+  const call=async b=>{let r;try{r=await fetch(u,{method:'POST',body:JSON.stringify({key:k,...b}),redirect:'follow'})}catch{throw new Error(navigator.onLine===false?'You’re offline. Changes will sync when you’re back online.':'Couldn’t reach the sync script. Check the web address and that it’s deployed with access for “Anyone”.')}
+   let j;try{j=await r.json()}catch{throw new Error('The sync address didn’t answer like the sync script. Check you pasted the web app address ending in /exec.')}
+   if(!j.ok)throw new Error(j.error==='wrong_key'?'This sync key doesn’t match. Copy the key from the device that connected first.':'The sync script refused the request ('+String(j.error||'error').slice(0,40)+').');return j};
+  return{push:rows=>call({op:'push',rows}),pull:async from=>(await call({op:'pull',from})).rows||[]}}
+ const m=await window.claude.use('mcp');if(!m)throw new Error('Google connectors aren’t available in this view. Open the app on claude.ai.');
+ const id=S.sync.sheet,call=async(tool,input)=>{try{return await m.callTool('Google Sheets',tool,input,{cache:false})}catch(e){
+  if(e?.retryable){await new Promise(r=>setTimeout(r,1500+Math.random()*1500));return m.callTool('Google Sheets',tool,input,{cache:false})}throw e}};
+ return{push:rows=>call('append_values',{spreadsheetId:id,range:'A:E',values:rows}),
+  pull:async from=>{const r=await call('get_values',{spreadsheetId:id,range:`A${from}:E${from+499}`});const p=r?.payload;return(p?.values||p?.content?.values||[])}}}
+const mcpMsg=e=>({consent_required:'Allow Google Sheets for this app when asked, then press Sync now.',not_granted:'Google Sheets access was declined. Press Sync now to be asked again.',server_not_connected:'Connect Google Sheets and Google Drive in claude.ai Settings → Connectors, then press Sync now.',server_not_found:'Connect Google Sheets and Google Drive in claude.ai Settings → Connectors.',needs_reauth:'Reconnect Google in claude.ai Settings → Connectors.',rate_limited:'Google is busy. Sync will try again in a few minutes.'}[e?.code]||e?.message||'Sync failed.');
+async function syncNow(manual){
+ if(syncing||!S.sync?.on||!rawDb)return;if(LOCAL&&navigator.onLine===false){syncErr='You’re offline. Changes will sync when you’re back online.';rSync();return}
+ syncing=true;syncErr='';rSync();let got=0;
+ try{const T=await transport(),pend={};
+  if(!S.sync.seeded){const rows=seedRows();for(let i=0;i<rows.length;i+=150)await T.push(rows.slice(i,i+150));await rawDb.doc('sync/state').update({seeded:true});S.sync.seeded=true}
+  const ob=Object.entries(S.outbox).sort((a,b)=>a[1].t-b[1].t);
+  for(let i=0;i<ob.length;i+=150){const ch=ob.slice(i,i+150);
+   await T.push(ch.map(([,o])=>[o.t.toString(36),S.sync.dev,o.path,o.op,JSON.stringify(o.data)]).filter(r=>r[4].length<49000));
+   for(const[id]of ch)await rawDb.doc('outbox/'+id).delete().catch(()=>{})}
+  let row=S.sync.row||2;
+  for(let k=0;k<200;k++){const rows=await T.pull(row);if(!rows.length)break;got+=await applyRows(rows,pend);row+=rows.length;await rawDb.doc('sync/state').update({row});S.sync.row=row;if(rows.length<500)break}
+  await rawDb.doc('sync/state').update({at:Date.now()});S.sync.at=Date.now();
+  if(got)toast(`Synced ${got} change${got===1?'':'s'} from your other devices.`);else if(manual)toast('Everything is in sync.');
+ }catch(e){syncErr=LOCAL?(e?.message||'Sync failed.'):mcpMsg(e)}
+ finally{syncing=false;rSync()}}
+function schedSync(ms){clearTimeout(syncTimer);if(S.sync?.on)syncTimer=setTimeout(()=>syncNow(),ms)}
+setInterval(()=>{if(S.sync?.on&&document.visibilityState==='visible')syncNow()},LOCAL?60000:150000);
+addEventListener('online',()=>schedSync(1500));document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')schedSync(1500)});
+const agoT=t=>{if(!t)return'not yet';const m=Math.round((Date.now()-t)/60000);return m<1?'just now':m<60?`${m} min ago`:m<1440?`${Math.round(m/60)} h ago`:new Date(t).toLocaleDateString('en-MY',{day:'numeric',month:'short'})};
+const SCRIPT=`// Shop operations sync. Paste into Extensions → Apps Script of the "Shop operations sync" sheet.
+function doGet(e) { return handle(e.parameter || {}); }
+function doPost(e) { var p = {}; try { p = JSON.parse(e.postData.contents); } catch (x) {} return handle(p); }
+function handle(p) {
+  var props = PropertiesService.getScriptProperties(), key = props.getProperty('SYNC_KEY');
+  if (!p.key || String(p.key).length < 16) return out({ok: false, error: 'bad_key'});
+  if (!key) { props.setProperty('SYNC_KEY', String(p.key)); key = String(p.key); }
+  if (String(p.key) !== key) return out({ok: false, error: 'wrong_key'});
+  var sh = SpreadsheetApp.getActiveSpreadsheet().getSheets()[0];
+  if (p.op === 'push') {
+    var rows = (p.rows || []).filter(function (r) { return Array.isArray(r) && r.length === 5; })
+      .map(function (r) { return r.map(function (c) { return String(c).slice(0, 49000); }); });
+    if (rows.length) {
+      var lock = LockService.getScriptLock(); lock.waitLock(20000);
+      try { sh.getRange(sh.getLastRow() + 1, 1, rows.length, 5).setNumberFormat('@').setValues(rows); }
+      finally { lock.releaseLock(); }
+    }
+    return out({ok: true, n: rows.length});
+  }
+  if (p.op === 'pull') {
+    var from = Math.max(2, parseInt(p.from, 10) || 2), last = sh.getLastRow();
+    if (from > last) return out({ok: true, rows: []});
+    return out({ok: true, rows: sh.getRange(from, 1, Math.min(500, last - from + 1), 5).getDisplayValues()});
+  }
+  return out({ok: true});
+}
+function out(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
+`;
+function rSync(){const b=$('#syBody');if(!b||view()!=='money'&&b.innerHTML)return;const st=S.sync||{},n=Object.keys(S.outbox||{}).length,on=!!st.on;
+ if(!on&&b.querySelector('#syF')&&b.contains(document.activeElement))return;
+ const stat=on?`<p class="systat"><span class="dot" style="background:${syncErr?'var(--red)':syncing?'#f59e0b':'#22c55e'}"></span>${syncing?'Syncing…':syncErr?'Sync problem':'Synced '+agoT(st.at)}${n?` · ${n} change${n===1?'':'s'} waiting`:''}</p>${syncErr?`<p class="pill low" style="white-space:normal;margin:0 0 12px">${esc(syncErr)}</p>`:''}`:'';
+ if(!LOCAL){
+  b.innerHTML=on?`${stat}<div class="row"><button id="syNow">${I('sync')}Sync now</button>${/^https:\/\//.test(st.url||'')?`<a class="btn ghost" href="${esc(st.url)}" target="_blank" rel="noopener">Open sync sheet</a>`:''}<button class="ghost" id="syOff">Turn off</button></div>
+   <details class="sy"><summary>Connect the iPhone app or the computer file</summary>
+   <ol class="steps"><li>Open the sync sheet (button above). In Google Sheets choose <b>Extensions → Apps Script</b>.</li>
+   <li>Delete what’s there, paste this code and press Save. <button class="ghost sm" id="syCopy">${I('copy')}Copy code</button><pre class="code" id="syCode"></pre></li>
+   <li>Press <b>Deploy → New deployment</b>, choose type <b>Web app</b>, set <b>Execute as: Me</b> and <b>Who has access: Anyone</b>, then Deploy and allow access.</li>
+   <li>Copy the <b>Web app URL</b> (it ends in /exec). In the iPhone app go to <b>Money → Sync</b>, paste it and press Connect.</li></ol>
+   <p class="legend" style="margin:0">The script only reads and adds rows in this one sheet. The first device that connects sets a sync key; other devices need that key, shown in the iPhone app.</p></details>`
+  :`<p class="legend" style="margin:0 0 12px;max-width:80ch">Keep this online app, the iPhone app and the computer file in step. Changes are written as rows in a Google Sheet called “Shop operations sync” in your Google Drive, using your Google Drive and Google Sheets connectors. Sales from every device are combined; for items, settings, tasks and expenses the latest change wins.</p>
+   <button class="sun" id="syOn">${I('sync')}Turn on sync</button>`;
+  if($('#syCode'))$('#syCode').textContent=SCRIPT;
+ }else{
+  b.innerHTML=on?`${stat}<div class="row"><button id="syNow">${I('sync')}Sync now</button><button class="ghost" id="syOff">Turn off</button></div>
+   <p class="legend" style="margin:12px 0 0">Sync key for your other offline devices: <b class="num" id="syKey"></b> <button class="ghost sm" id="syKeyC">${I('copy')}Copy</button></p>`
+  :`<p class="legend" style="margin:0 0 12px;max-width:80ch">Sync with the online app and your other devices through your Google Sheet. First turn on sync in the online app (Money → Sync) and follow its steps to make the sync web address. Then paste it here.</p>
+   <form id="syF" class="syform">
+    <label>Sync web address<input id="syUrl" type="url" inputmode="url" autocomplete="off" placeholder="https://script.google.com/macros/s/…/exec" required></label>
+    <label>Sync key<input id="syK" autocomplete="off" minlength="16" maxlength="64" required></label>
+    <button type="submit" class="sun">${I('sync')}Connect</button></form>
+   <p class="legend" style="margin:8px 0 0">Connecting a second offline device? Type the sync key shown on the first one.</p>`;
+  if($('#syKey'))$('#syKey').textContent=st.key||'';if($('#syK'))$('#syK').value=st.key||rid(20);
+ }
+}
+document.addEventListener('click',async e=>{const t=e.target.closest('#syOn,#syNow,#syOff,#syCopy,#syKeyC');if(!t)return;
+ if(t.id==='syNow')return syncNow(true);
+ if(t.id==='syCopy'||t.id==='syKeyC'){try{await navigator.clipboard.writeText(t.id==='syCopy'?SCRIPT:(S.sync.key||''));toast('Copied.')}catch{toast('Copy was blocked. Select the text and copy it.',1)}return}
+ if(t.id==='syOff'){if(!t.dataset.arm){t.dataset.arm=1;t.textContent='Tap again to turn off';return}
+  await rawDb.doc('sync/state').update({on:false,seeded:false});for(const id of Object.keys(S.outbox))await rawDb.doc('outbox/'+id).delete().catch(()=>{});toast('Sync is off. The sheet stays in your Drive.');return}
+ if(t.id==='syOn'){t.disabled=true;try{
+  let st=S.sync||{};
+  if(!st.sheet){const m=await window.claude.use('mcp');if(!m)throw{message:'Google connectors aren’t available in this view. Open the app on claude.ai.'};
+   const r=await m.callTool('Google Drive','create_file',{title:'Shop operations sync',textContent:'t,device,path,op,data\n',contentMimeType:'text/csv'},{cache:false});
+   const f=r?.payload||{},id=f.id||f.file?.id;if(!id)throw{message:'Google Drive didn’t return the new sheet.'};
+   st={sheet:String(id),url:/^https:\/\//.test(f.viewUrl||'')?f.viewUrl:'https://docs.google.com/spreadsheets/d/'+encodeURIComponent(id)+'/edit',row:2}}
+  await rawDb.doc('sync/state').set({...st,on:true,seeded:false,dev:'web',row:st.row||2});S.sync={...st,on:true,seeded:false,dev:'web',row:st.row||2};
+  toast('Sync is on.');syncNow(true)}catch(err){toast(mcpMsg(err),1);t.disabled=false}}
+});
+document.addEventListener('submit',async e=>{if(e.target.id!=='syF')return;e.preventDefault();
+ const url=$('#syUrl').value.trim(),key=$('#syK').value.trim();
+ if(!/^https:\/\/script\.google(usercontent)?\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/.test(url)){toast('Paste the web app address from Apps Script. It starts with https://script.google.com/macros/s/ and ends in /exec.',1);return}
+ if(key.length<16){toast('The sync key needs at least 16 characters.',1);return}
+ const dev=(/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1)?'iphone-':'computer-')+rid(4);
+ const st={on:true,url,key,dev:S.sync?.dev||dev,row:2,seeded:false};await rawDb.doc('sync/state').set(st);S.sync=st;syncNow(true)});
+
 /* ---------- receipts ---------- */
 let DL=null;
 function saleNo(d,id,s){if(s.no)return s.no;const ids=Object.entries(S.days[d]?.s||{}).sort((a,b)=>a[1].t-b[1].t).map(x=>x[0]);return d.replace(/-/g,'').slice(2)+'-'+String(ids.indexOf(id)+1).padStart(3,'0')}
@@ -1147,7 +1301,10 @@ function connect(){
  const fail=e=>{clearTimeout(tm);live=false;status(`Live updates stopped (${e?.code||'error'}). Reopen the page to reconnect.`)};
  const col=(name,key)=>db.collection(name).onSnapshot(s=>{S[key]=Object.fromEntries(s.docs.map(d=>[d.id,d.data()]));if(!s.metadata.fromCache)done(name);schedule()},fail);
  col('items','items');col('days','days');col('expenses','exp');col('tasks','tasks');
- db.doc('config/main').onSnapshot(s=>{if(s.exists)S.cfg={...S.cfg,...s.data()};if(!s.metadata.fromCache)done('config');if(view()==='money'&&!document.activeElement?.closest('#cfgF'))fillCfg();schedule()},fail);
+ rawDb.doc('sync/state').onSnapshot(s=>{const was=S.sync?.on;S.sync=s.exists?s.data():{};rSync();if(S.sync.on&&!was)schedSync(3000)},()=>{});
+ rawDb.collection('outbox').onSnapshot(s=>{const n=s.docs.length,before=Object.keys(S.outbox).length;S.outbox=Object.fromEntries(s.docs.map(d=>[d.id,d.data()]));rSync();if(n>before)schedSync(LOCAL?5000:20000)},()=>{});
+ rawDb.collection('tomb').onSnapshot(s=>{S.tomb=Object.fromEntries(s.docs.map(d=>[d.id,d.data()]))},()=>{});
+ db.doc('config/main').onSnapshot(s=>{S.cfgHas=s.exists;if(s.exists)S.cfg={...S.cfg,...s.data()};if(!s.metadata.fromCache)done('config');if(view()==='money'&&!document.activeElement?.closest('#cfgF'))fillCfg();schedule()},fail);
 }
 function start(data){
  if(!data?.cart){try{const x=JSON.parse(localStorage.getItem('shopops.cart')||'null');if(x&&Date.now()-x.at<6*36e5)data={...x}}catch{}}
@@ -1155,7 +1312,7 @@ function start(data){
  window.claude?.hot?.snapshot?.(()=>({cart:S.cart,disc:S.disc,pay:S.pay}));
  route();rCart();
  (window.claude?.use?window.claude.use('db'):Promise.resolve(null)).then(x=>{
-  db=x;if(!db){status('Sign in to claude.ai to load and save your shop data.');return}
+  rawDb=x;db=x&&stampDb(x);if(!db){status('Sign in to claude.ai to load and save your shop data.');return}
   status('Loading your shop data…','info');connect();
   window.claude.use('downloads').then(x=>DL=x,()=>{});
  },()=>status('Shop data is unavailable in this view.'));
